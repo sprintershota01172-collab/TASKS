@@ -173,3 +173,41 @@ describe('sample data', () => {
     }
   });
 });
+
+describe('サンプルの削除', () => {
+  beforeEach(() => S.__resetForTest(sampleDB()));
+  it('サンプルだけを消し、自分のタスクは残して付け替える', () => {
+    const db0 = S.dbStore.get();
+    const proj = db0.projects[0];
+    const parent = db0.tasks.find((t) => t.title === '要件定義')!;
+    const sampleMember = db0.members.find((m) => m.sample)!;
+    const mine = S.addTask({ title: '自分のタスク', projectId: proj.id, assigneeId: sampleMember.id });
+    const child = S.addTask({ title: '自分の子タスク', parentId: parent.id });
+    const copy = S.duplicateTasks([db0.tasks.find((t) => t.title === '競合5社のサイト調査')!.id])[0];
+    expect(S.hasSample(S.dbStore.get())).toBe(true);
+    S.removeSample();
+    const db = S.dbStore.get();
+    expect(S.hasSample(db)).toBe(false);
+    const left = S.getIndex().tasks;
+    expect(left.map((t) => t.id).sort()).toEqual([mine, child, copy].sort());
+    const m = left.find((t) => t.id === mine)!;
+    expect(m.projectId).toBeNull();
+    expect(m.assigneeId).toBeNull();
+    expect(left.find((t) => t.id === child)!.parentId).toBeNull();
+    expect(db.members.filter((x) => !x.deletedAt).map((x) => x.id)).toEqual([db.settings.meId]);
+    expect(db.projects.every((p) => p.deletedAt)).toBe(true);
+    S.undo();
+    expect(S.hasSample(S.dbStore.get())).toBe(true);
+  });
+  it('目印のない古い保存データでもサンプルを見分ける', () => {
+    const old = sampleDB(T0);
+    const strip = <X extends { sample?: true }>(x: X) => { const { sample: _s, ...r } = x; return r; };
+    const raw = { ...old, members: old.members.map(strip), projects: old.projects.map(strip), tasks: [...old.tasks.map(strip), { ...strip(old.tasks[0]), id: 'mine', title: '要件定義', createdAt: 123 }] };
+    const n = normalizeDB(JSON.parse(JSON.stringify(raw)))!;
+    expect(n.tasks.filter((t) => t.sample).length).toBe(old.tasks.length);
+    expect(n.tasks.find((t) => t.id === 'mine')!.sample).toBeUndefined();
+    expect(n.members.find((m) => m.id === old.settings.meId)!.sample).toBeUndefined();
+    const clean = normalizeDB(JSON.parse(JSON.stringify(emptyDB())))!;
+    expect(clean.tasks.length).toBe(0);
+  });
+});

@@ -7,6 +7,7 @@ import { TaskRow, Empty, Meter, Dot } from '../ui/common';
 import { openTask, openNew, setUI } from '../ui/uiStore';
 import { setSettings } from '../data/store';
 import { Icon } from '../ui/icons';
+import { SampleNotice, useSampleNotice } from '../ui/SampleNotice';
 
 type Bucket = 'today' | 'soon' | 'over' | 'important' | 'done';
 
@@ -15,6 +16,7 @@ export function Dashboard() {
   const members = useMembers();
   const t0 = ix.today;
   const [bucket, setBucket] = useState<Bucket>('today');
+  const note = useSampleNotice();
 
   const data = useMemo(() => {
     const open = leaves.filter((t) => ix.eff.get(t.id)!.status !== 'done');
@@ -50,7 +52,8 @@ export function Dashboard() {
   const projects = scope ? ix.projects.filter((p) => p.id === scope) : ix.projects.filter((p) => !p.archived);
 
   return (
-    <div className="dash">
+    <div className={`dash${note ? ' has-note' : ''}`}>
+      {note && <SampleNotice />}
       <section className="dash-hero">
         <div className="hero-l">
           <div className="hero-date">{fmtLong(t0)}</div>

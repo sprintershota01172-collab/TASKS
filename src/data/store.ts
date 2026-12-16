@@ -279,7 +279,8 @@ export function duplicateTasks(ids: ID[]): ID[] {
   for (const id of order) map.set(id, uid('t-'));
   const maxOrder = db.tasks.reduce((mx, t) => Math.max(mx, t.order), 0);
   const copies: Task[] = order.map((id, i) => {
-    const t = ix.byId.get(id)!;
+    // 複製したものは自分のタスクなので、サンプルの目印は引き継がない
+    const { sample: _sample, ...t } = ix.byId.get(id)!;
     return {
       ...t,
       id: map.get(id)!,
@@ -449,10 +450,40 @@ export function restoreSnapshot(data: DB) {
 export function resetToSample() {
   commit(sampleDB(), { toast: 'サンプルデータに戻しました' });
 }
+/** 最初から入っているサンプルだけを削除する。自分で追加したタスクは残す */
+export function removeSample() {
+  const db = dbStore.get();
+  const now = Date.now();
+  const gone = new Set<ID>();
+  for (const x of [...db.members, ...db.projects, ...db.tasks]) if (x.sample && !x.deletedAt && x.id !== db.settings.meId) gone.add(x.id);
+  if (!gone.size) return;
+  const kill = <T extends { id: ID; deletedAt: number | null; rev: number; updatedAt: number }>(x: T): T => (gone.has(x.id) ? { ...x, deletedAt: now, updatedAt: now, rev: x.rev + 1 } : x);
+  const tasks = db.tasks.map((t) => {
+    if (gone.has(t.id)) return kill(t);
+    const fix = {
+      projectId: t.projectId && gone.has(t.projectId) ? null : t.projectId,
+      parentId: t.parentId && gone.has(t.parentId) ? null : t.parentId,
+      assigneeId: t.assigneeId && gone.has(t.assigneeId) ? null : t.assigneeId,
+      dependsOn: t.dependsOn.filter((d) => !gone.has(d)),
+    };
+    const changed = fix.projectId !== t.projectId || fix.parentId !== t.parentId || fix.assigneeId !== t.assigneeId || fix.dependsOn.length !== t.dependsOn.length;
+    return changed ? stamp({ ...t, ...fix }, now) : t;
+  });
+  commit({
+    ...db,
+    members: db.members.map(kill),
+    projects: db.projects.map(kill),
+    tasks,
+    settings: db.settings.scopeProjectId && gone.has(db.settings.scopeProjectId) ? { ...db.settings, scopeProjectId: null } : db.settings,
+  }, { toast: 'サンプルを削除しました' });
+}
+export function hasSample(db: DB) {
+  return db.tasks.some((t) => t.sample && !t.deletedAt) || db.projects.some((p) => p.sample && !p.deletedAt);
+}
 export function clearAll() {
   const db = dbStore.get();
   const fresh = emptyDB();
-  commit({ ...fresh, members: db.members.filter((m) => !m.deletedAt), settings: { ...fresh.settings, meId: db.settings.meId, theme: db.settings.theme } }, { toast: 'すべてのタスクとプロジェクトを削除しました' });
+  commit({ ...fresh, members: db.members.filter((m) => !m.deletedAt && (!m.sample || m.id === db.settings.meId)), settings: { ...fresh.settings, meId: db.settings.meId, theme: db.settings.theme, hideSampleNotice: db.settings.hideSampleNotice } }, { toast: 'すべてのタスクとプロジェクトを削除しました' });
 }
 
 /** テスト用 */

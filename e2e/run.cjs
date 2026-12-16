@@ -306,6 +306,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     }
   });
 
+  await step('iPhone: サンプルを消す(自分のタスクは残る)', async () => {
+    await q.tap('.tabbar button:has-text("ホーム")');
+    await q.waitForSelector('.sample-note');
+    await q.tap('.sample-note button:has-text("サンプルを消す")');
+    await q.waitForSelector('.sample-note', { state: 'detached' });
+    const live = (await mdb()).tasks.filter((x) => !x.deletedAt);
+    assert.ok(live.some((x) => x.title === 'スマホから追加'), '自分のタスクが消えた');
+    assert.ok(live.every((x) => !x.sample), 'サンプルが残っている');
+    await q.tap('.toast button:has-text("元に戻す")');
+    await q.waitForSelector('.sample-note');
+    await q.tap('.sample-note .sn-x');
+    await q.waitForSelector('.sample-note', { state: 'detached' });
+  });
+
   await step('コンソールエラーなし', async () => { assert.deepEqual(errors, []); });
 
   await browser.close();

@@ -4,6 +4,7 @@ import { useDB, addTask, toggleDone, shiftTasks, deleteTasks, duplicateTasks, bu
 import { ancestors, compareTasks, type SortKey } from '../data/derive';
 import type { ID, Priority, Status, Task } from '../data/types';
 import { PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, STATUSES } from '../data/types';
+import { SampleNotice } from '../ui/SampleNotice';
 import { Icon } from '../ui/icons';
 import { Avatar, Dot, Empty, PriorityMark, TaskRow } from '../ui/common';
 import { SwipeRow } from '../ui/SwipeRow';
@@ -156,6 +157,7 @@ export function TaskList() {
       </div>
 
       <div className={`tl-body${reo ? ' is-reorder' : ''}`} ref={listRef}>
+        {!selecting && <SampleNotice />}
         {!selecting && (
           <form className="quick" onSubmit={(e) => { e.preventDefault(); submitQuick(); }}>
             <Icon name="plus" size={18} />

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Sheet } from '../ui/Sheet';
 import { Icon } from '../ui/icons';
 import { Avatar, Segmented } from '../ui/common';
-import { useDB, setSettings, addMember, updateMember, deleteMember, setCategories, exportJSON, exportCSV, importJSON, resetToSample, clearAll, restoreSnapshot, saveStore, flush, useIndex } from '../data/store';
+import { useDB, setSettings, addMember, updateMember, deleteMember, setCategories, exportJSON, exportCSV, importJSON, resetToSample, clearAll, removeSample, hasSample, restoreSnapshot, saveStore, flush, useIndex } from '../data/store';
 import { listSnapshots, type Snapshot } from '../data/persist';
 import { useStore } from '../lib/store';
 import { useMembers } from '../data/hooks';
@@ -21,6 +21,7 @@ const stamp = () => { const d = new Date(); return `${d.getFullYear()}${String(d
 export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const s = useDB((d) => d.settings);
   const categories = useDB((d) => d.categories);
+  const sampleLeft = useDB(hasSample);
   const members = useMembers();
   const ix = useIndex();
   const save = useStore(saveStore);
@@ -106,10 +107,11 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
         <section>
           <h3>データの初期化</h3>
           <div className="btn-grid">
+            {sampleLeft && <button className="btn is-danger" onClick={() => arm('rmsample', removeSample)}>{armed === 'rmsample' ? 'もう一度押すと削除します' : 'サンプルだけを削除'}</button>}
             <button className="btn" onClick={() => arm('sample', resetToSample)}>{armed === 'sample' ? 'もう一度押すと置き換えます' : 'サンプルデータに戻す'}</button>
             <button className="btn is-danger" onClick={() => arm('clear', clearAll)}>{armed === 'clear' ? 'もう一度押すと削除します' : 'すべてのタスクを削除'}</button>
           </div>
-          <p className="note">どちらも直後なら「元に戻す」で取り消せます。</p>
+          <p className="note">「サンプルだけを削除」は、自分で追加したタスクを残します。どれも直後なら「元に戻す」で取り消せます。</p>
         </section>
         <p className="about">TASK 1.0 · オフラインで動作します</p>
       </div>

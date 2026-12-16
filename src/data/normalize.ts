@@ -1,6 +1,6 @@
 import type { DB, Member, Project, Task, Comment } from './types';
 import { isValidISO, today } from '../lib/date';
-import { defaultSettings, WORKSPACE_ID } from './sample';
+import { defaultSettings, markLegacySample, WORKSPACE_ID } from './sample';
 import { uid } from '../lib/id';
 
 const str = (v: unknown, d = '') => (typeof v === 'string' ? v : d);
@@ -24,6 +24,7 @@ export function normalizeDB(raw: unknown): DB | null {
     updatedAt: num(o.updatedAt, now),
     deletedAt: typeof o.deletedAt === 'number' ? o.deletedAt : null,
     rev: num(o.rev, 1),
+    ...(o.sample === true ? { sample: true as const } : {}),
   });
   const members: Member[] = (Array.isArray(r.members) ? r.members : []).filter(Boolean).map((o: Record<string, unknown>) => ({
     ...ent(o), name: str(o.name, '名前なし'), color: str(o.color, '#64748B'),
@@ -68,7 +69,7 @@ export function normalizeDB(raw: unknown): DB | null {
   const st = (r.settings && typeof r.settings === 'object' ? r.settings : {}) as Record<string, unknown>;
   const def = defaultSettings();
   const meId = typeof st.meId === 'string' ? st.meId : members[0]?.id ?? null;
-  return {
+  return markLegacySample({
     schema: 1,
     workspaceId: ws,
     workspaceName: str(r.workspaceName, 'マイワークスペース'),
@@ -83,7 +84,8 @@ export function normalizeDB(raw: unknown): DB | null {
       ganttShowNames: bool(st.ganttShowNames, def.ganttShowNames),
       scopeProjectId: typeof st.scopeProjectId === 'string' ? st.scopeProjectId : null,
       meId,
+      hideSampleNotice: bool(st.hideSampleNotice, false),
     },
     savedAt: num(r.savedAt, 0),
-  };
+  });
 }

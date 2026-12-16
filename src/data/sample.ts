@@ -5,7 +5,7 @@ import { uid } from '../lib/id';
 export const WORKSPACE_ID = 'ws-local';
 
 export function defaultSettings(): DB['settings'] {
-  return { autoSchedule: true, theme: 'auto', ganttDayWidth: 28, ganttShowNames: true, scopeProjectId: null, meId: null };
+  return { autoSchedule: true, theme: 'auto', ganttDayWidth: 28, ganttShowNames: true, scopeProjectId: null, meId: null, hideSampleNotice: false };
 }
 
 export function emptyDB(): DB {
@@ -47,7 +47,7 @@ type Spec = {
 export function sampleDB(base = today()): DB {
   const db = emptyDB();
   const now = Date.now();
-  const ent = () => ({ workspaceId: WORKSPACE_ID, createdAt: now, updatedAt: now, deletedAt: null, rev: 1 });
+  const ent = () => ({ workspaceId: WORKSPACE_ID, createdAt: now, updatedAt: now, deletedAt: null, rev: 1, sample: true as const });
   const names: [string, string][] = [
     ['佐藤 美咲', '#16936C'],
     ['田中 健', '#D96A2B'],
@@ -175,4 +175,25 @@ export function sampleDB(base = today()): DB {
   db.tasks = tasks;
   db.settings.scopeProjectId = null;
   return db;
+}
+
+/**
+ * 目印(sample)が付く前の版で保存されたデータに、サンプルの目印を付け直す。
+ * サンプルは同じ時刻にまとめて作られるので「サンプルと同じ名前」かつ「その時刻に作られた」ものだけを対象にする。
+ */
+export function markLegacySample(db: DB): DB {
+  const all = [...db.members, ...db.projects, ...db.tasks];
+  if (all.some((x) => x.sample)) return db;
+  const ref = sampleDB();
+  const names = new Set<string>([...ref.members.filter((m) => m.sample).map((m) => 'm:' + m.name), ...ref.projects.map((p) => 'p:' + p.name), ...ref.tasks.map((t) => 't:' + t.title)]);
+  const key = (x: { name?: string; title?: string }, k: string) => k + ':' + (x.name ?? x.title ?? '');
+  const hits = [...db.members.map((x) => [x, key(x, 'm')] as const), ...db.projects.map((x) => [x, key(x, 'p')] as const), ...db.tasks.map((x) => [x, key(x, 't')] as const)].filter(([, k]) => names.has(k));
+  const count = new Map<number, number>();
+  for (const [x] of hits) count.set(x.createdAt, (count.get(x.createdAt) ?? 0) + 1);
+  let at = -1, best = 0;
+  for (const [t, n] of count) if (n > best) { best = n; at = t; }
+  if (best < 10) return db;
+  const ids = new Set(hits.filter(([x]) => x.createdAt === at).map(([x]) => x.id));
+  const mark = <T extends { id: string }>(x: T): T => (ids.has(x.id) ? { ...x, sample: true } : x);
+  return { ...db, members: db.members.map(mark), projects: db.projects.map(mark), tasks: db.tasks.map(mark) };
 }

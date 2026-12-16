@@ -16,6 +16,8 @@ export interface Entity {
   updatedAt: number;
   deletedAt: number | null;
   rev: number;
+  /** 最初から入っているサンプルデータ。まとめて削除するときの目印 */
+  sample?: true;
 }
 
 export type Priority = 'high' | 'medium' | 'low';
@@ -78,6 +80,8 @@ export interface Settings {
   ganttShowNames: boolean;
   scopeProjectId: ID | null;
   meId: ID | null;
+  /** サンプルの案内を閉じた */
+  hideSampleNotice: boolean;
 }
 
 export interface DB {
